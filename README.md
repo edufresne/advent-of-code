@@ -1,5 +1,6 @@
-# Advent of Code 2025
-These are my solutions for the [Advent of Code](https://adventofcode.com/).
+# Advent of Code 2026
+These are my solutions for the [Advent of Code](https://adventofcode.com/). Before the goal was speed, but now with AI
+writing most of my code, I want to try and write the solutions with the cleanest and most performant code possible.
 
 ## Disclaimer
 Right now I am aiming to just get them finished. There are definitely a bunch of optimizations 
