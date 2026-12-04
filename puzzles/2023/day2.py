@@ -3,8 +3,6 @@ This one was very easy and was simply just parsing the input. For part 1, just s
 the given colors. For part 2, simply find the max count for each color.
 """
 
-from collections import defaultdict
-
 from utils import puzzle
 
 

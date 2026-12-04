@@ -1,5 +1,5 @@
 import heapq
-from collections import defaultdict, Counter
+from collections import Counter
 import math
 
 from utils import puzzle
@@ -23,9 +23,11 @@ def part2(puzzle_input: list[str]):
     This one uses a minheap instead. Runs in O(klogn)
     """
     counter = Counter(puzzle_input)
-    results = [int(item[0]) for item in heapq.nsmallest(3, counter.items(), key=lambda x: x[1])]
+    results = [
+        int(item[0]) for item in heapq.nsmallest(3, counter.items(), key=lambda x: x[1])
+    ]
     print(math.prod(results))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     part2()

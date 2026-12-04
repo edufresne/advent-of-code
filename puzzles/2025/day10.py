@@ -11,9 +11,6 @@ buttons + presses on each.
 """
 
 import itertools
-import re
-from collections import defaultdict
-from copy import copy, deepcopy
 from functools import cache
 
 from utils import puzzle
@@ -58,7 +55,6 @@ def part1(machines: list[str]):
     print(result)
 
 
-from functools import cache
 from itertools import combinations
 
 

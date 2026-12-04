@@ -1,4 +1,3 @@
-import math
 from collections import Counter
 
 from utils import puzzle
@@ -25,7 +24,7 @@ DISTANCE_MAP = build_distance_map()
 
 
 def solve_part1(program: str):
-    program = 'r' + program
+    program = "r" + program
     distance = 0
     for i, c1 in enumerate(program):
         if i + 1 == len(program):
@@ -45,7 +44,6 @@ def part1(puzzle_input: list[str]):
     solve_part1(puzzle_input[0])
 
 
-
 @puzzle
 def part2(puzzle_input: list[str]):
     """
@@ -54,7 +52,7 @@ def part2(puzzle_input: list[str]):
     order and rewrite the program as the count of each. Feed it back into part1 for same time complexity.
     """
     puzzle_input = puzzle_input[0]
-    max_order = 'rvbgyo'
+    max_order = "rvbgyo"
     counter = Counter(puzzle_input)
     s = ""
     for c in max_order:
@@ -63,5 +61,5 @@ def part2(puzzle_input: list[str]):
     solve_part1(s)
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     part2()
