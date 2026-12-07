@@ -24,7 +24,7 @@ def min_instruction_set(seq: str, wildcard="?") -> str:
                 break
         else:
             return "".join(pattern)
-    raise ValueError(f'Invalid input: {seq}')
+    raise ValueError(f"Invalid input: {seq}")
 
 
 @puzzle
@@ -35,7 +35,7 @@ def part1(puzzle_input: list[str]):
     instructions = 0
     for barcode in puzzle_input:
         instruction_set = min_instruction_set(barcode)
-        print(f'{barcode}: {instruction_set}, length: {len(instruction_set)}')
+        print(f"{barcode}: {instruction_set}, length: {len(instruction_set)}")
         instructions += len(instruction_set)
     print(instructions)
 
@@ -51,5 +51,5 @@ def part2(puzzle_input: list[str]):
     print(len(instruction_set))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     part2()

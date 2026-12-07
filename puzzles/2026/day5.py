@@ -2,7 +2,6 @@ import itertools
 from collections import deque
 from dataclasses import dataclass
 from enum import Enum, auto
-from itertools import combinations
 from typing import Self
 
 from utils import puzzle
@@ -15,6 +14,7 @@ class ButtonOp(Enum):
     REPLACE = auto()
     OCTAL = auto()
     BACKSPACE = auto()
+
 
 @dataclass
 class Button:
@@ -29,21 +29,21 @@ class Button:
     @classmethod
     def from_str(cls, id_: int, val: str) -> Self:
         val = val[1:-1]
-        if val == 'bksp':
+        if val == "bksp":
             return Button(id_, ButtonOp.BACKSPACE)
-        elif val == 'oct':
+        elif val == "oct":
             return Button(id_, ButtonOp.OCTAL)
-        elif '*' in val:
+        elif "*" in val:
             return Button(id_, ButtonOp.MULTIPLY, int(val[1:]))
-        elif '/' in val:
+        elif "/" in val:
             return Button(id_, ButtonOp.DIVIDE, int(val[1:]))
-        elif '->' in val:
-            vals = val.split('->')
+        elif "->" in val:
+            vals = val.split("->")
             return Button(id_, ButtonOp.REPLACE, int(vals[0]), int(vals[1]))
         elif val.isdigit():
             return Button(id_, ButtonOp.APPEND, int(val))
 
-        raise ValueError(f'Cannot parse: {val}')
+        raise ValueError(f"Cannot parse: {val}")
 
     def press(self, current_val: str, max_digits: int | None = None) -> str:
         if self.op == ButtonOp.BACKSPACE:
@@ -59,8 +59,10 @@ class Button:
         elif self.op == ButtonOp.OCTAL:
             result = oct(int(current_val))[2:]
         else:
-            raise ValueError('Invalid op')
-        return result if max_digits is None or len(result) <= max_digits else current_val
+            raise ValueError("Invalid op")
+        return (
+            result if max_digits is None or len(result) <= max_digits else current_val
+        )
 
 
 @puzzle
@@ -71,7 +73,9 @@ def part1(puzzle_input: list[str]):
     number of buttons.
     """
     buttons = {Button.from_str(i, val) for i, val in enumerate(puzzle_input[0].split())}
-    all_combos = itertools.chain.from_iterable((itertools.product(buttons, repeat=i) for i in range(1, 4)))
+    all_combos = itertools.chain.from_iterable(
+        (itertools.product(buttons, repeat=i) for i in range(1, 4))
+    )
     values = {}
     for combo in all_combos:
         current_val = "0"
@@ -80,7 +84,7 @@ def part1(puzzle_input: list[str]):
         values[int(current_val)] = combo
 
     for k, v in sorted(values.items(), key=lambda item: item[0]):
-        print(f'{k}: {v}')
+        print(f"{k}: {v}")
 
     print(sum(values))
 
@@ -110,5 +114,5 @@ def part2(puzzle_input: list[str]):
     print(sum(visited))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     part2()
