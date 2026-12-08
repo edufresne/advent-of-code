@@ -5,6 +5,9 @@ from dis import Instruction
 from enum import Enum, auto
 from typing import Self
 
+import z3
+from z3 import Solver, solve, sat
+
 from utils import puzzle
 
 
@@ -61,45 +64,37 @@ def part1(puzzle_input: list[str]):
 
 @puzzle
 def part2(puzzle_input: list[str]):
-    dep_graph = defaultdict(set)
-    instruction_graph = {}
+    x_solver = Solver()
+    y_solver = Solver()
     for instruction in puzzle_input:
         parts = instruction.split()
         lhs = parts[0]
-        instruction_graph[lhs] = instruction
         if 'is at' in instruction:
-            dep_graph[lhs] = set()
+            coords = parts[-1].split(',')
+            x_solver.add(z3.Real(lhs) == int(coords[0]))
+            y_solver.add(z3.Real(lhs) == int(coords[1]))
         elif 'between' in instruction:
-            parts = instruction.split()
             mid1 = parts[-1]
             mid2 = parts[-3]
-            dep_graph[lhs].add(mid1)
-            dep_graph[lhs].add(mid2)
-        elif 'from' in instruction:
-            parts = instruction.split()
-            other = parts[-1]
-            dep_graph[lhs].add(other)
-    g = graphlib.TopologicalSorter(dep_graph)
-    solved_vals = {}
-    l = list(g.static_order())
-    for item in l:
-        print(item)
-        instruction = instruction_graph[item]
-        parts = instruction.split()
-        if 'between' in instruction:
-            parts = instruction.split()
-            mid1 = parts[-1]
-            mid2 = parts[-3]
-            solved_vals[item] = (solved_vals[mid1][0] + solved_vals[mid2][0]) // 2, (solved_vals[mid1][1] + solved_vals[mid2][1]) // 2
-        elif 'from' in instruction:
-            val = parts[-1]
+            x_solver.add(z3.Real(lhs) == (z3.Real(mid1) + z3.Real(mid2)) / 2)
+            y_solver.add(z3.Real(lhs) == (z3.Real(mid1) + z3.Real(mid2)) / 2)
+        else:
             diffs = parts[2]
+            val = parts[-1]
             x_diff, y_diff = diffs.split(',')
             x_diff, y_diff = int(x_diff), int(y_diff)
-            solved_vals[item] = solved_vals[val][0] + x_diff, solved_vals[val][1] + y_diff
-        else:
-            coords = parts[-1].split(',')
-            solved_vals[item] = int(coords[0]), int(coords[1])
+            x_solver.add(z3.Real(lhs) == z3.Real(val) + x_diff)
+            y_solver.add(z3.Real(lhs) == z3.Real(val) + y_diff)
+
+
+    assert x_solver.check() == sat
+    x_model = x_solver.model()
+    print(x_model.eval(z3.Real("X")))
+    assert y_solver.check() == sat
+    y_model = y_solver.model()
+    print(y_model.eval(z3.Real("X")))
+
+
 
 
 
