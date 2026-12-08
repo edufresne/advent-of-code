@@ -1,7 +1,4 @@
-import math
-from collections import defaultdict, deque
-from copy import deepcopy
-from dataclasses import dataclass
+from collections import defaultdict
 from enum import Enum, auto
 
 from utils import puzzle
@@ -44,8 +41,6 @@ class Side(Enum):
             return p[0] + 1, p[1]
 
 
-
-
 @puzzle
 def part1(puzzle_input: list[str]):
     adj_list = defaultdict(set)
@@ -59,7 +54,11 @@ def part1(puzzle_input: list[str]):
 
     while adj_list:
         outside = {k for k in adj_list if len(adj_list[k]) < 4}
-        adj_list = {k: {edge for edge in v if edge not in outside} for k, v in adj_list.items() if k not in outside}
+        adj_list = {
+            k: {edge for edge in v if edge not in outside}
+            for k, v in adj_list.items()
+            if k not in outside
+        }
         if len(adj_list) == 1:
             print(list(adj_list.keys())[0])
             return
@@ -67,15 +66,9 @@ def part1(puzzle_input: list[str]):
 
 @puzzle
 def part2(puzzle_input: list[str]):
-    coords = {
-        1: (47,30),
-        2: (29,59),
-        3: (56,35)
-    }
+    coords = {1: (47, 30), 2: (29, 59), 3: (56, 35)}
     target = 2026
-    sides = {
-
-    }
+    sides = {}
     adj_list = defaultdict(set)
     for line in puzzle_input:
         left, right = line.split("-")
@@ -90,7 +83,11 @@ def part2(puzzle_input: list[str]):
         outside = {k for k in adj_list if len(adj_list[k]) < 4}
         if any(item in coords for item in outside):
             break
-        adj_list = {k: {edge for edge in v if edge not in outside} for k, v in adj_list.items() if k not in outside}
+        adj_list = {
+            k: {edge for edge in v if edge not in outside}
+            for k, v in adj_list.items()
+            if k not in outside
+        }
 
     adj_list = {k: list(v) for k, v in adj_list.items()}
     edges = {k: v for k, v in adj_list.items() if len(v) < 4}
@@ -100,28 +97,39 @@ def part2(puzzle_input: list[str]):
     for orientation in list(Side):
         for i in range(0, 2):
             sides[src_id] = orientation
-            src_id_inside = next(item for item in adj_list[src_id] if len(adj_list[item]) > 3)
+            src_id_inside = next(
+                item for item in adj_list[src_id] if len(adj_list[item]) > 3
+            )
             sides[src_id_inside] = orientation
             coords[src_id_inside] = orientation.inside(coords[src_id])
             next_vals = [item for item in adj_list[src_id] if len(adj_list[item]) <= 3]
             last = next_vals[i]
-            last_id_inside = next(item for item in adj_list[last] if len(adj_list[item]) > 3)
+            last_id_inside = next(
+                item for item in adj_list[last] if len(adj_list[item]) > 3
+            )
             sides[last_id_inside] = orientation
             coords[last] = orientation.clockwise(coords[src_id])
             coords[last_id_inside] = orientation.inside(coords[last])
             sides[last] = orientation
             visited = {src_id, last}
             while True:
-                next_val = next((val for val in adj_list[last] if val in edges and val not in visited), None)
+                next_val = next(
+                    (
+                        val
+                        for val in adj_list[last]
+                        if val in edges and val not in visited
+                    ),
+                    None,
+                )
                 if next_val is None:
                     break
                 position = orientation.clockwise(coords[last])
                 if next_val == dst_id:
                     if position == coords[dst_id]:
-                        print('Found orientation')
+                        print("Found orientation")
                         found = True
                     else:
-                        print('Wrong orientation')
+                        print("Wrong orientation")
                         break
                 coords[next_val] = position
                 visited.add(next_val)
@@ -129,7 +137,9 @@ def part2(puzzle_input: list[str]):
                 if len(adj_list[last]) == 2:
                     orientation = orientation.rotate()
                 else:
-                    inside = next(item for item in adj_list[last] if len(adj_list[item]) == 4)
+                    inside = next(
+                        item for item in adj_list[last] if len(adj_list[item]) == 4
+                    )
                     sides[inside] = orientation
                     coords[inside] = orientation.inside(coords[last])
             if found:
@@ -139,7 +149,11 @@ def part2(puzzle_input: list[str]):
 
     while target not in coords:
         outside = {k for k in adj_list if len(adj_list[k]) < 4}
-        adj_list = {k: {edge for edge in v if edge not in outside} for k, v in adj_list.items() if k not in outside}
+        adj_list = {
+            k: {edge for edge in v if edge not in outside}
+            for k, v in adj_list.items()
+            if k not in outside
+        }
         faces = {k for k in adj_list if len(adj_list[k]) == 3}
         for k in faces:
             inside_val = next(item for item in adj_list[k] if len(adj_list[item]) > 3)
@@ -149,9 +163,5 @@ def part2(puzzle_input: list[str]):
     print(coords[target])
 
 
-
-
-
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     part2()
