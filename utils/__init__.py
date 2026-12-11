@@ -25,7 +25,7 @@ def puzzle(f: Callable) -> Callable:
             raise ValueError(f"Missing puzzle input for day: {day}")
         else:
             puzzle_input = cache_filename.read_text()
-        f(puzzle_input.splitlines())
+        return f(puzzle_input.splitlines())
 
     return _callable
 
