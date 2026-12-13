@@ -66,6 +66,7 @@ def adj_coords(
 
 
 
+
 def check(m: list[str], pos: tuple[int, int]) -> str | None:
     possible = set({p for p in Piece if p not in (Piece.EMPTY, Piece.OBSTRUCTION)})
     val_left = '#' if pos[0] == 0 else m[pos[1]][pos[0] - 1]
