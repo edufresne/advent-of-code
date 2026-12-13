@@ -1,9 +1,29 @@
 from collections import deque
-from enum import StrEnum
+from enum import StrEnum, auto, Enum
 from typing import Collection, Self
+from unittest import case
 
 from utils import puzzle
 
+
+class Direction(Enum):
+    UP = auto()
+    DOWN = auto()
+    LEFT = auto()
+    RIGHT = auto()
+
+    @property
+    def opposite(self):
+        match self:
+            case Direction.UP:
+                return Direction.DOWN
+            case Direction.DOWN:
+                return Direction.UP
+            case Direction.LEFT:
+                return Direction.RIGHT
+            case Direction.RIGHT:
+                return Direction.LEFT
+        raise ValueError
 
 class Piece(StrEnum):
     LEFT_TO_RIGHT = '-'
@@ -15,21 +35,15 @@ class Piece(StrEnum):
     OBSTRUCTION = '#'
     EMPTY = '.'
 
-    @classmethod
-    def is_down_vertical(cls, p: Self | str) -> bool:
-        return p in (cls.BOTTOM_TO_TOP, cls.TOP_TO_RIGHT, cls.TOP_TO_LEFT)
+    def connects(self, piece: Self, direction: Direction) -> bool:
+        d_map = {
+            Direction.UP: (self.BOTTOM_TO_TOP, self.TOP_TO_LEFT, self.TOP_TO_RIGHT),
+            Direction.DOWN: (self.BOTTOM_TO_TOP, self.BOTTOM_TO_LEFT, self.BOTTOM_TO_RIGHT),
+            Direction.RIGHT: (self.LEFT_TO_RIGHT, self.BOTTOM_TO_RIGHT, self.TOP_TO_RIGHT),
+            Direction.LEFT: (self.LEFT_TO_RIGHT, self.BOTTOM_TO_LEFT, self.TOP_TO_LEFT)
+        }
+        return self in d_map[direction] and piece in d_map[direction.opposite]
 
-    @classmethod
-    def is_up_vertical(cls, p: Self | str) -> bool:
-        return p in (cls.BOTTOM_TO_TOP, cls.BOTTOM_TO_RIGHT, cls.BOTTOM_TO_LEFT)
-
-    @classmethod
-    def is_right_horizontal(cls, p: Self | str) -> bool:
-        return p in (cls.LEFT_TO_RIGHT, cls.BOTTOM_TO_LEFT, cls.TOP_TO_LEFT)
-
-    @classmethod
-    def is_left_horizontal(cls, p: Self | str) -> bool:
-        return p in (cls.LEFT_TO_RIGHT, cls.BOTTOM_TO_RIGHT, cls.TOP_TO_RIGHT)
 
 
 def adj_coords(
@@ -53,53 +67,54 @@ def adj_coords(
 
 
 def check(m: list[str], pos: tuple[int, int]) -> str | None:
-    # Corners
-    if pos == (0,0):
-        return Piece.BOTTOM_TO_RIGHT
-    elif pos == (len(m[0]) - 1, 0):
-        return Piece.BOTTOM_TO_LEFT
-    elif pos == (0, len(m) - 1):
-        return Piece.TOP_TO_RIGHT
-    elif pos == (len(m[0]) - 1, len(m) - 1):
-        return Piece.TOP_TO_LEFT
-
+    possible = set({p for p in Piece if p not in (Piece.EMPTY, Piece.OBSTRUCTION)})
     val_left = '#' if pos[0] == 0 else m[pos[1]][pos[0] - 1]
     val_right = '#' if pos[0] == len(m[0]) - 1 else m[pos[1]][pos[0] + 1]
     val_up = '#' if pos[1] == 0 else m[pos[1] - 1][pos[0]]
     val_down = '#' if pos[1] == len(m) - 1 else m[pos[1] + 1][pos[0]]
-
     blocked_left = val_left in (Piece.TOP_TO_LEFT, Piece.BOTTOM_TO_LEFT, Piece.OBSTRUCTION, Piece.BOTTOM_TO_TOP)
     blocked_right = val_right in (Piece.TOP_TO_RIGHT, Piece.BOTTOM_TO_RIGHT, Piece.OBSTRUCTION, Piece.BOTTOM_TO_TOP)
     blocked_up = val_up in (Piece.TOP_TO_LEFT, Piece.TOP_TO_RIGHT, Piece.OBSTRUCTION, Piece.LEFT_TO_RIGHT)
     blocked_down = val_down in (Piece.BOTTOM_TO_LEFT, Piece.BOTTOM_TO_RIGHT, Piece.OBSTRUCTION, Piece.LEFT_TO_RIGHT)
 
-    if blocked_left and blocked_up:
-        return Piece.BOTTOM_TO_RIGHT
-    elif blocked_left and blocked_down:
-        return Piece.TOP_TO_RIGHT
-    elif blocked_right and blocked_down:
-        return Piece.TOP_TO_LEFT
-    elif blocked_right and blocked_up:
-        return Piece.BOTTOM_TO_LEFT
-    elif blocked_right and blocked_left:
-        return Piece.LEFT_TO_RIGHT
-    elif blocked_up and blocked_down:
-        return Piece.BOTTOM_TO_TOP
+    if blocked_left:
+        possible.discard(Piece.TOP_TO_LEFT)
+        possible.discard(Piece.BOTTOM_TO_LEFT)
+        possible.discard(Piece.LEFT_TO_RIGHT)
+    if blocked_right:
+        possible.discard(Piece.TOP_TO_RIGHT)
+        possible.discard(Piece.BOTTOM_TO_RIGHT)
+        possible.discard(Piece.LEFT_TO_RIGHT)
+    if blocked_up:
+        possible.discard(Piece.TOP_TO_LEFT)
+        possible.discard(Piece.TOP_TO_RIGHT)
+        possible.discard(Piece.BOTTOM_TO_TOP)
+    if blocked_down:
+        possible.discard(Piece.BOTTOM_TO_LEFT)
+        possible.discard(Piece.BOTTOM_TO_RIGHT)
+        possible.discard(Piece.BOTTOM_TO_TOP)
 
-    if Piece.is_down_vertical(val_down) and Piece.is_up_vertical(val_up):
-        return Piece.BOTTOM_TO_TOP
-    elif Piece.is_left_horizontal(val_left) and Piece.is_right_horizontal(val_right):
-        return Piece.LEFT_TO_RIGHT
-    elif Piece.is_up_vertical(val_up) and Piece.is_left_horizontal(val_left):
-        return Piece.TOP_TO_LEFT
-    elif Piece.is_up_vertical(val_up) and Piece.is_right_horizontal(val_right):
-        return Piece.TOP_TO_RIGHT
-    elif Piece.is_down_vertical(val_down) and Piece.is_left_horizontal(val_left):
-        return Piece.BOTTOM_TO_LEFT
-    elif Piece.is_down_vertical(val_down) and Piece.is_right_horizontal(val_right):
-        return Piece.BOTTOM_TO_RIGHT
+    if val_left in (Piece.TOP_TO_RIGHT, Piece.BOTTOM_TO_RIGHT, Piece.LEFT_TO_RIGHT):
+        possible.discard(Piece.BOTTOM_TO_TOP)
+        possible.discard(Piece.TOP_TO_RIGHT)
+        possible.discard(Piece.BOTTOM_TO_RIGHT)
+    if val_right in (Piece.TOP_TO_LEFT, Piece.BOTTOM_TO_LEFT, Piece.LEFT_TO_RIGHT):
+        possible.discard(Piece.BOTTOM_TO_TOP)
+        possible.discard(Piece.BOTTOM_TO_LEFT)
+        possible.discard(Piece.TOP_TO_LEFT)
+    if val_up in (Piece.BOTTOM_TO_LEFT, Piece.BOTTOM_TO_RIGHT, Piece.BOTTOM_TO_TOP):
+        possible.discard(Piece.BOTTOM_TO_LEFT)
+        possible.discard(Piece.BOTTOM_TO_RIGHT)
+        possible.discard(Piece.LEFT_TO_RIGHT)
+    if val_down in (Piece.TOP_TO_LEFT, Piece.TOP_TO_RIGHT, Piece.BOTTOM_TO_TOP):
+        possible.discard(Piece.TOP_TO_LEFT)
+        possible.discard(Piece.TOP_TO_RIGHT)
+        possible.discard(Piece.LEFT_TO_RIGHT)
 
-    return None
+    if len(possible) == 0:
+        raise ValueError('Impossible scenario')
+
+    return possible.pop() if len(possible) == 1 else None
 
 
 def time_to_print(puzzle_input: list[str]) -> int:
