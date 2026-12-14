@@ -53,7 +53,7 @@ def adj_coords(
     n_cols = len(grid[0])
     results = []
     if pos[0] > 0:
-        results.append((0, pos[1]))
+        results.append((pos[0] - 1, pos[1]))
     if pos[0] < n_cols - 1:
         results.append((pos[0] + 1, pos[1]))
     if pos[1] > 0:
@@ -167,8 +167,8 @@ def part1(puzzle_input: list[str]):
             l = list(puzzle_input[pos[1]])
             l[pos[0]] = val
             puzzle_input[pos[1]] = "".join(l)
-            q.extend(adj_coords(puzzle_input, pos))
-            print(q)
+            adj = adj_coords(puzzle_input, pos)
+            q.extend(adj)
 
         i += 1
     print(time_to_print(puzzle_input))
