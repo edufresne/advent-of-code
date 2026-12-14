@@ -30,6 +30,22 @@ def puzzle(f: Callable) -> Callable:
     return _callable
 
 
+def xycoords(grid: list[str], pos: tuple[int, int]) -> list[tuple[int, int]]:
+    n_rows = len(grid)
+    n_cols = len(grid[0])
+    results = []
+    if pos[0] > 0:
+        results.append((pos[0] - 1, pos[1]))
+    if pos[0] < n_cols - 1:
+        results.append((pos[0] + 1, pos[1]))
+    if pos[1] > 0:
+        results.append((pos[0], pos[1] - 1))
+    if pos[1] < n_rows - 1:
+        results.append((pos[0], pos[1] + 1))
+
+    return results
+
+
 def adj_coords(
     grid: list[str] | list[list], row: int, col: int
 ) -> list[tuple[int, int]]:

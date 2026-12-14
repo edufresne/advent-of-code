@@ -3,7 +3,7 @@ from enum import StrEnum, auto, Enum
 from typing import Collection, Self
 from unittest import case
 
-from utils import puzzle
+from utils import puzzle, xycoords
 
 
 class Direction(Enum):
@@ -43,28 +43,6 @@ class Piece(StrEnum):
             Direction.LEFT: (self.LEFT_TO_RIGHT, self.BOTTOM_TO_LEFT, self.TOP_TO_LEFT)
         }
         return self in d_map[direction] and piece in d_map[direction.opposite]
-
-
-
-def adj_coords(
-    grid: list[str] | list[list], pos: tuple[int, int]
-) -> list[tuple[int, int]]:
-    n_rows = len(grid)
-    n_cols = len(grid[0])
-    results = []
-    if pos[0] > 0:
-        results.append((pos[0] - 1, pos[1]))
-    if pos[0] < n_cols - 1:
-        results.append((pos[0] + 1, pos[1]))
-    if pos[1] > 0:
-        results.append((pos[0], pos[1] - 1))
-    if pos[1] < n_rows - 1:
-        results.append((pos[0], pos[1] + 1))
-
-    return results
-
-
-
 
 
 def check(m: list[str], pos: tuple[int, int]) -> str | None:
@@ -141,9 +119,6 @@ def time_to_print(puzzle_input: list[str]) -> int:
     return total
 
 
-
-
-
 @puzzle
 def part1(puzzle_input: list[str]):
     q = deque()
@@ -152,11 +127,7 @@ def part1(puzzle_input: list[str]):
             if val == Piece.EMPTY:
                 q.append((x, y))
 
-    i = 0
     while q:
-        print(f'Iteration: {i}')
-        for line in puzzle_input:
-            print(line)
         pos = q.popleft()
         val = puzzle_input[pos[1]][pos[0]]
         if val != Piece.EMPTY:
@@ -167,13 +138,54 @@ def part1(puzzle_input: list[str]):
             l = list(puzzle_input[pos[1]])
             l[pos[0]] = val
             puzzle_input[pos[1]] = "".join(l)
-            adj = adj_coords(puzzle_input, pos)
+            adj = xycoords(puzzle_input, pos)
             q.extend(adj)
 
-        i += 1
+    print(f'Iteration: {i}')
+    for line in puzzle_input:
+        print(line)
     print(time_to_print(puzzle_input))
+
+
+@puzzle
+def part2(puzzle_input: list[str]):
+    q = deque()
+    for y, row in enumerate(puzzle_input):
+        for x, val in enumerate(puzzle_input[y]):
+            if val == Piece.EMPTY:
+                q.append((x, y))
+
+    while q:
+        pos = q.popleft()
+        val = puzzle_input[pos[1]][pos[0]]
+        if val != Piece.EMPTY:
+            continue
+
+        val = check(puzzle_input, pos)
+        if val is not None:
+            l = list(puzzle_input[pos[1]])
+            l[pos[0]] = val
+            puzzle_input[pos[1]] = "".join(l)
+            adj = xycoords(puzzle_input, pos)
+            q.extend(adj)
+
+    broken_traces = 0
+    for line in puzzle_input:
+        print(line)
+        broken_traces += len([item for item in line if item == Piece.EMPTY])
+    print(time_to_print(puzzle_input))
+    print(f'Broken traces: {broken_traces}/{len(puzzle_input) * len(puzzle_input[0])}')
+
+    visited = set()
+    for y, row in enumerate(puzzle_input):
+        for x, val in enumerate(row):
+            if val == Piece.EMPTY and (x, y) not in visited:
+                possibilities = {(x, y): }
+                q = deque([(x, y)])
+                region = set()
+                visited.add((x, y))
 
 
 
 if __name__ == '__main__':
-    part1()
+    part2()
