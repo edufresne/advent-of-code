@@ -26,49 +26,83 @@ def part1(puzzle_input: list[str]):
     print(acc)
 
 
+def merge_ranges(ranges: list[range]) -> list[range]:
+    ranges = sorted(ranges, key=lambda r: r.start)
+    results = []
+    for r2 in ranges:
+        if not results:
+            results.append(r2)
+            continue
+
+        r1 = results[-1]
+        if r2.start <= r1.stop:
+            results.pop()
+            results.append(range(r1.start, max(r2.stop, r1.stop)))
+        else:
+            results.append(r2)
+
+    return results
+
+
+def normalize_range(x: int, y: int) -> range:
+    low, hi = sorted([x, y])
+    return range(low, hi + 1)
+
+
+def reverse_value(i: int, cmd: str) -> int:
+    vals = cmd.split()
+    lhs = vals[2]
+    rhs = vals[4]
+    if 'acc' == lhs:
+        return i - int(rhs)
+    else:
+        return - (i - int(lhs))
+
+
+def reverse_range(r: range, cmd: str) -> range:
+    v1 = reverse_value(r.start, cmd)
+    v2 = reverse_value(r.stop - 1, cmd)
+    return normalize_range(v1, v2)
+
 @puzzle
 def part2(puzzle_input: list[str]):
-    """
-2026
-2385
-2384, 2385
-2384, 2385
-2380, 2381, 2384, 2385
-
-    """
-    possibilities = [2026]
+    possibilities = [range(2026, 2027)]
     for i, cmd in enumerate(puzzle_input[::-1]):
-        print(f'{i}: {cmd}, possibilities: {len(possibilities)}')
+        print(f'{i}: {cmd}, {len(possibilities)}')
         vals = cmd.split()
-        lhs = vals[2]
-        rhs = vals[4]
         if 'if' not in cmd:
-            if 'acc' == lhs:
-                possibilities = {p - int(rhs) for p in possibilities}
-            else:
-                possibilities = {-(p - int(lhs)) for p in possibilities}
+            possibilities = [reverse_range(r, cmd) for r in possibilities]
         else:
-            new_possibilities = set()
-            condition_op = operator.gt if vals[-2] == '>' else operator.lt
+            new_possibilities = []
+            condition_op = vals[-2]
             condition_val = int(vals[-1])
-            for p in possibilities:
-                if 'acc' == rhs:
-                    potential_val = -1 * (p - int(lhs))
-                    if condition_op(potential_val, condition_val):
-                        new_possibilities.add(potential_val)
-                    if not condition_op(p, condition_val):
-                        new_possibilities.add(p)
+            for r in possibilities:
+                if condition_op == '<':
+                    if r.start >= condition_val:
+                        new_possibilities.append(r)
+                    elif (r.stop - 1) >= condition_val:
+                        new_possibilities.append(range(condition_val, r.stop))
+
+                    potential = reverse_range(r, cmd)
+                    if (potential.stop - 1) < condition_val:
+                        new_possibilities.append(potential)
+                    elif r.start < condition_val:
+                        new_possibilities.append(range(r.start, condition_val + 1))
                 else:
-                    potential_val = p - int(rhs)
-                    if condition_op(potential_val, condition_val):
-                        new_possibilities.add(potential_val)
-                    if not condition_op(p, condition_val):
-                        new_possibilities.add(p)
-            possibilities = new_possibilities
+                    if (r.stop - 1) <= condition_val:
+                        new_possibilities.append(r)
+                    elif r.start <= condition_val:
+                        new_possibilities.append(range(r.start, condition_val + 1))
 
-    print(len(possibilities))
+                    potential = reverse_range(r, cmd)
+                    if potential.start > condition_val:
+                        new_possibilities.append(potential)
+                    elif (potential.stop - 1) > condition_val:
+                        new_possibilities.append(range(condition_val, potential.stop))
 
+            possibilities = merge_ranges(new_possibilities)
 
+    print(sum((r.stop - r.start) for r in possibilities))
 
 
 if __name__ == "__main__":
