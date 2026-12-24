@@ -1,6 +1,5 @@
 import math
 
-import pylab as p
 
 from utils import puzzle
 
@@ -15,10 +14,10 @@ def part1(puzzle_input: list[str]):
     substring_size = 1
     i = 0
     while len(p) < (start + length):
-        p += p[i:i+substring_size][::-1]
+        p += p[i : i + substring_size][::-1]
         i += 1
         substring_size += 1
-    print(p[start-1:start+length-1])
+    print(p[start - 1 : start + length - 1])
 
     return p
 
@@ -44,12 +43,12 @@ def part2(puzzle_input: list[str]):
 def iteration_params(seed: str, start: int, length: int) -> tuple[int, int]:
     seed_length = len(seed)
     a, b, c = 1, 1, -2 * (length + start - seed_length)
-    n1 = (-b + math.isqrt(b ** 2 - 4 * a * c)) // (2 * a)
-    n2 = (-b - math.isqrt(b ** 2 - 4 * a * c)) // (2 * a)
+    n1 = (-b + math.isqrt(b**2 - 4 * a * c)) // (2 * a)
+    n2 = (-b - math.isqrt(b**2 - 4 * a * c)) // (2 * a)
 
     n = max(n1, n2) + 1
     return n, seed_length + (n * (n + 1)) // 2
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     part2()

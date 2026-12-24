@@ -1,7 +1,6 @@
 from collections import deque
 from enum import StrEnum, auto, Enum
-from typing import Collection, Self
-from unittest import case
+from typing import Self
 
 from utils import puzzle, xycoords
 
@@ -25,36 +24,65 @@ class Direction(Enum):
                 return Direction.LEFT
         raise ValueError
 
+
 class Piece(StrEnum):
-    LEFT_TO_RIGHT = '-'
-    BOTTOM_TO_TOP = '|'
-    BOTTOM_TO_RIGHT = 'F'
-    BOTTOM_TO_LEFT = '7'
-    TOP_TO_LEFT = 'J'
-    TOP_TO_RIGHT = 'L'
-    OBSTRUCTION = '#'
-    EMPTY = '.'
+    LEFT_TO_RIGHT = "-"
+    BOTTOM_TO_TOP = "|"
+    BOTTOM_TO_RIGHT = "F"
+    BOTTOM_TO_LEFT = "7"
+    TOP_TO_LEFT = "J"
+    TOP_TO_RIGHT = "L"
+    OBSTRUCTION = "#"
+    EMPTY = "."
 
     def connects(self, piece: Self, direction: Direction) -> bool:
         d_map = {
             Direction.UP: (self.BOTTOM_TO_TOP, self.TOP_TO_LEFT, self.TOP_TO_RIGHT),
-            Direction.DOWN: (self.BOTTOM_TO_TOP, self.BOTTOM_TO_LEFT, self.BOTTOM_TO_RIGHT),
-            Direction.RIGHT: (self.LEFT_TO_RIGHT, self.BOTTOM_TO_RIGHT, self.TOP_TO_RIGHT),
-            Direction.LEFT: (self.LEFT_TO_RIGHT, self.BOTTOM_TO_LEFT, self.TOP_TO_LEFT)
+            Direction.DOWN: (
+                self.BOTTOM_TO_TOP,
+                self.BOTTOM_TO_LEFT,
+                self.BOTTOM_TO_RIGHT,
+            ),
+            Direction.RIGHT: (
+                self.LEFT_TO_RIGHT,
+                self.BOTTOM_TO_RIGHT,
+                self.TOP_TO_RIGHT,
+            ),
+            Direction.LEFT: (self.LEFT_TO_RIGHT, self.BOTTOM_TO_LEFT, self.TOP_TO_LEFT),
         }
         return self in d_map[direction] and piece in d_map[direction.opposite]
 
 
-def check(m: list[str], pos: tuple[int, int]) -> str | None:
+def possibilities(m: list[str], pos: tuple[int, int]) -> set[Piece]:
     possible = set({p for p in Piece if p not in (Piece.EMPTY, Piece.OBSTRUCTION)})
-    val_left = '#' if pos[0] == 0 else m[pos[1]][pos[0] - 1]
-    val_right = '#' if pos[0] == len(m[0]) - 1 else m[pos[1]][pos[0] + 1]
-    val_up = '#' if pos[1] == 0 else m[pos[1] - 1][pos[0]]
-    val_down = '#' if pos[1] == len(m) - 1 else m[pos[1] + 1][pos[0]]
-    blocked_left = val_left in (Piece.TOP_TO_LEFT, Piece.BOTTOM_TO_LEFT, Piece.OBSTRUCTION, Piece.BOTTOM_TO_TOP)
-    blocked_right = val_right in (Piece.TOP_TO_RIGHT, Piece.BOTTOM_TO_RIGHT, Piece.OBSTRUCTION, Piece.BOTTOM_TO_TOP)
-    blocked_up = val_up in (Piece.TOP_TO_LEFT, Piece.TOP_TO_RIGHT, Piece.OBSTRUCTION, Piece.LEFT_TO_RIGHT)
-    blocked_down = val_down in (Piece.BOTTOM_TO_LEFT, Piece.BOTTOM_TO_RIGHT, Piece.OBSTRUCTION, Piece.LEFT_TO_RIGHT)
+    val_left = "#" if pos[0] == 0 else m[pos[1]][pos[0] - 1]
+    val_right = "#" if pos[0] == len(m[0]) - 1 else m[pos[1]][pos[0] + 1]
+    val_up = "#" if pos[1] == 0 else m[pos[1] - 1][pos[0]]
+    val_down = "#" if pos[1] == len(m) - 1 else m[pos[1] + 1][pos[0]]
+    blocked_left = val_left in (
+        Piece.TOP_TO_LEFT,
+        Piece.BOTTOM_TO_LEFT,
+        Piece.OBSTRUCTION,
+        Piece.BOTTOM_TO_TOP,
+    )
+    blocked_right = val_right in (
+        Piece.TOP_TO_RIGHT,
+        Piece.BOTTOM_TO_RIGHT,
+        Piece.OBSTRUCTION,
+        Piece.BOTTOM_TO_TOP,
+    )
+    blocked_up = val_up in (
+        Piece.TOP_TO_LEFT,
+        Piece.TOP_TO_RIGHT,
+        Piece.OBSTRUCTION,
+        Piece.LEFT_TO_RIGHT,
+    )
+    blocked_down = val_down in (
+        Piece.BOTTOM_TO_LEFT,
+        Piece.BOTTOM_TO_RIGHT,
+        Piece.OBSTRUCTION,
+        Piece.LEFT_TO_RIGHT,
+    )
 
     if blocked_left:
         possible.discard(Piece.TOP_TO_LEFT)
@@ -91,9 +119,14 @@ def check(m: list[str], pos: tuple[int, int]) -> str | None:
         possible.discard(Piece.LEFT_TO_RIGHT)
 
     if len(possible) == 0:
-        raise ValueError('Impossible scenario')
+        raise ValueError("Impossible scenario")
 
-    return possible.pop() if len(possible) == 1 else None
+    return possible
+
+
+def check(m: list[str], pos: tuple[int, int]) -> str | None:
+    result = possibilities(m, pos)
+    return result.pop() if len(result) == 1 else None
 
 
 def time_to_print(puzzle_input: list[str]) -> int:
@@ -141,7 +174,6 @@ def part1(puzzle_input: list[str]):
             adj = xycoords(puzzle_input, pos)
             q.extend(adj)
 
-    print(f'Iteration: {i}')
     for line in puzzle_input:
         print(line)
     print(time_to_print(puzzle_input))
@@ -174,18 +206,34 @@ def part2(puzzle_input: list[str]):
         print(line)
         broken_traces += len([item for item in line if item == Piece.EMPTY])
     print(time_to_print(puzzle_input))
-    print(f'Broken traces: {broken_traces}/{len(puzzle_input) * len(puzzle_input[0])}')
+    print(f"Broken traces: {broken_traces}/{len(puzzle_input) * len(puzzle_input[0])}")
 
-    visited = set()
+    i = 0
+    all_visited = set()
     for y, row in enumerate(puzzle_input):
         for x, val in enumerate(row):
+            visited = set()
             if val == Piece.EMPTY and (x, y) not in visited:
-                possibilities = {(x, y): }
+                possible = {(x, y): possibilities(puzzle_input, (x, y))}
                 q = deque([(x, y)])
-                region = set()
                 visited.add((x, y))
+                while q:
+                    pos = q.popleft()
+                    adj = [
+                        item
+                        for item in xycoords(puzzle_input, pos)
+                        if item not in all_visited and item not in visited
+                        and puzzle_input[item[1]][item[0]] == Piece.EMPTY
+                    ]
+                    q.extend(adj)
+                    visited.add(pos)
+                    possible[pos] = possibilities(puzzle_input, pos)
+
+                if len(visited) > 1:
+                    print(f'Region: {i}, {len(visited)}')
+                    all_visited |= visited
+                    i += 1
 
 
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     part2()

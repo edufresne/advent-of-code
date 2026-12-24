@@ -1,13 +1,16 @@
 import heapq
-import itertools
 import math
 from collections import deque, defaultdict
 
 from utils import puzzle, xycoords
 
 
-def shortest_distance(g: dict[tuple[int, int], set[tuple[int, int]]], start: tuple[int, int], end: tuple[int, int]) -> int:
-    distances = {k: float('inf') for k in g}
+def shortest_distance(
+    g: dict[tuple[int, int], set[tuple[int, int]]],
+    start: tuple[int, int],
+    end: tuple[int, int],
+) -> int:
+    distances = {k: float("inf") for k in g}
     distances[start] = 0
 
     priority_queue = [(0, start)]
@@ -22,7 +25,7 @@ def shortest_distance(g: dict[tuple[int, int], set[tuple[int, int]]], start: tup
                 distances[neighbor] = distance
                 heapq.heappush(priority_queue, (distance, neighbor))
 
-    print(f'Found distance from robot: {start} to {end}: {distances[end]}')
+    print(f"Found distance from robot: {start} to {end}: {distances[end]}")
     return int(distances[end])
 
 
@@ -33,7 +36,7 @@ def solve_robot(region: list[str], robot: tuple[int, int]) -> int:
     distances = {robot: 0}
     for y, line in enumerate(region):
         for x, val in enumerate(line):
-            if val != '#':
+            if val != "#":
                 distances[(x, y)] = 0
 
     graph = defaultdict(set)
@@ -42,11 +45,11 @@ def solve_robot(region: list[str], robot: tuple[int, int]) -> int:
         parent = q.popleft()
         adj = xycoords(region, parent)
         for pos in adj:
-            if region[pos[1]][pos[0]] == '.' and pos not in visited:
+            if region[pos[1]][pos[0]] == "." and pos not in visited:
                 graph[parent].add(pos)
                 graph[pos].add(parent)
                 q.append(pos)
-            elif region[pos[1]][pos[0]] == 'S':
+            elif region[pos[1]][pos[0]] == "S":
                 graph[parent].add(pos)
                 graph[pos].add(parent)
                 shelter = pos
@@ -59,12 +62,13 @@ def solve_region(region: list[str]) -> int:
     robots = []
     for y, line in enumerate(region):
         for x, val in enumerate(line):
-            if val == '@':
+            if val == "@":
                 robots.append((x, y))
 
     val = sum(solve_robot(region, robot) for robot in robots)
-    print(f'Region found total: {val}')
+    print(f"Region found total: {val}")
     return val
+
 
 @puzzle
 def part1(puzzle_input: list[str]):
@@ -80,5 +84,5 @@ def part1(puzzle_input: list[str]):
     print(math.prod([solve_region(region) for region in regions]))
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     part1()
