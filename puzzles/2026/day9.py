@@ -1,4 +1,5 @@
 from collections import deque, defaultdict, Counter
+from dataclasses import dataclass
 from enum import StrEnum, auto, Enum
 from typing import Self
 from unittest import case
@@ -40,23 +41,6 @@ class Piece(StrEnum):
     @property
     def has_direction(self) -> bool:
         return self not in (self.EMPTY, self.OBSTRUCTION)
-
-    def connects(self, piece: Self, direction: Direction) -> bool:
-        d_map = {
-            Direction.UP: (self.BOTTOM_TO_TOP, self.TOP_TO_LEFT, self.TOP_TO_RIGHT),
-            Direction.DOWN: (
-                self.BOTTOM_TO_TOP,
-                self.BOTTOM_TO_LEFT,
-                self.BOTTOM_TO_RIGHT,
-            ),
-            Direction.RIGHT: (
-                self.LEFT_TO_RIGHT,
-                self.BOTTOM_TO_RIGHT,
-                self.TOP_TO_RIGHT,
-            ),
-            Direction.LEFT: (self.LEFT_TO_RIGHT, self.BOTTOM_TO_LEFT, self.TOP_TO_LEFT),
-        }
-        return self in d_map[direction] and piece in d_map[direction.opposite]
 
     @property
     def directions(self) -> tuple[Direction, Direction]:
@@ -302,23 +286,23 @@ def print_puzzle(puzzle_input: list[str]) -> None:
 
 @puzzle
 def part2(puzzle_input: list[str]):
-    q = deque()
-    for y, row in enumerate(puzzle_input):
-        for x, val in enumerate(puzzle_input[y]):
-            if val == Piece.EMPTY:
-                q.append((x, y))
-
-    lay_pieces(puzzle_input, q)
+    exclusions: list[Position, set[Piece]] = []
+    pmap = possibilities_map(puzzle_input, exclusions)
     choices: list[tuple[Position, Piece | str]] = []
     changes = []
-    exclusions = defaultdict(set)
-    pmap = possibilities_map(puzzle_input, exclusions=exclusions)
-
     while pmap:
-        min_length = min(len(v) for v in pmap.values() if len(v) > 0)
-        pos = next((k for k, v in pmap.items() if len(v) == min_length))
+        q = deque([k for k, v in pmap.items() if len(v) == 1])
+        placed_pieces = lay_pieces(puzzle_input, q)
+        if any(len(v) == 0 for v in pmap.values()):
+            raise ValueError('Impossible Scenario')
+        for piece in placed_pieces:
+            del pmap[piece]
+
+        if not pmap:
+            break
+
+        pos = list(pmap.keys())[0]
         greedy_value = pmap[pos].pop()
-        # print(f'Made choice: {pos} -> {greedy_value}')
         choices.append((pos, greedy_value))
         lay_piece(puzzle_input, pos, greedy_value)
         changes.append(lay_pieces(puzzle_input, deque(xycoords(puzzle_input, pos))))
