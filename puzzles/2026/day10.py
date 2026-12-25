@@ -70,19 +70,101 @@ def solve_region(region: list[str]) -> int:
     return val
 
 
+def parse_regions(puzzle_input: list[str]) -> list[list[str]]:
+    return [r.splitlines() for r in "\n".join(puzzle_input).strip().split("\n\n")]
+
+
+def solve_broadcast(region: list[str]) -> int:
+    """A* where a node is the tuple of every robot's position.
+
+    The group needs at least as many instructions as its farthest robot needs alone,
+    so that distance is the heuristic.
+    """
+    cells = {
+        (x, y): val
+        for y, line in enumerate(region)
+        for x, val in enumerate(line)
+        if val != "#"
+    }
+    # Each robot is walled off from the others, so they can never collide.
+    moves = [
+        {
+            (x, y): (x + dx, y + dy) if (x + dx, y + dy) in cells else (x, y)
+            for x, y in cells
+        }
+        for dx, dy in [(0, -1), (0, 1), (-1, 0), (1, 0)]
+    ]
+
+    to_shelter = {pos: 0 for pos, val in cells.items() if val == "S"}
+    q = deque(to_shelter)
+    while q:
+        pos = q.popleft()
+        for move in moves:
+            if move[pos] not in to_shelter:
+                to_shelter[move[pos]] = to_shelter[pos] + 1
+                q.append(move[pos])
+
+    start = tuple(pos for pos, val in cells.items() if val == "@")
+    best = {start: 0}
+    # Negated steps break ties in favour of the state that is furthest along.
+    heap = [(max(to_shelter[pos] for pos in start), 0, start)]
+    while heap:
+        estimate, neg_steps, state = heapq.heappop(heap)
+        steps = -neg_steps
+        if steps > best[state]:
+            continue
+        if estimate == steps:
+            print(f"Region found broadcast total: {steps}")
+            return steps
+        for move in moves:
+            new_state = tuple([move[pos] for pos in state])
+            if steps + 1 < best.get(new_state, math.inf):
+                best[new_state] = steps + 1
+                remaining = max([to_shelter[pos] for pos in new_state])
+                heapq.heappush(heap, (steps + 1 + remaining, -steps - 1, new_state))
+    raise ValueError("No broadcast sequence shelters every robot")
+
+
 @puzzle
 def part1(puzzle_input: list[str]):
-    regions: list[list[str]] = []
-    region = []
-    for line in puzzle_input:
-        region.append(line)
-        if not line.strip():
-            regions.append(region)
-            region = []
-    regions.append(region)
+    print(math.prod(solve_region(region) for region in parse_regions(puzzle_input)))
 
-    print(math.prod([solve_region(region) for region in regions]))
+
+@puzzle
+def part2(puzzle_input: list[str]):
+    print(math.prod(solve_broadcast(region) for region in parse_regions(puzzle_input)))
+
+
+EXAMPLE = """\
+###################
+#@#...#@....#@....#
+#.#.#.#.###.#.#####
+#...#.#.#.#.#.#...#
+#.#####.#.#.#.#.#.#
+#....S#...#S#...#S#
+###################
+
+#########################
+#@..#.#@....#@..#.#@....#
+#.###.#.#####.#.#.#####.#
+#.....#.#...#.#.#.#.#...#
+#####.#.#.###.###.#.#.###
+#....S#....S#....S#....S#
+#########################
+
+#########################
+#@..#...#@....#.#@......#
+#.#.#.#.#.#####.#.#.#####
+#.#...#.#.#.....#.#.....#
+#.#######.#.###.#.#####.#
+#...#...#.#...#.#.#...#.#
+#.#.#.###.###.#.#.###.#.#
+#.#....S#.....#S#...#..S#
+#########################"""
 
 
 if __name__ == "__main__":
+    example = parse_regions(EXAMPLE.splitlines())
+    assert [solve_broadcast(region) for region in example] == [21, 16, 34]
     part1()
+    part2()

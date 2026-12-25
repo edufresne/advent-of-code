@@ -1,11 +1,11 @@
 from collections import deque, defaultdict, Counter
 from dataclasses import dataclass
 from enum import StrEnum, auto, Enum
+from itertools import product
 from typing import Self
 from unittest import case
 
 from utils import puzzle, xycoords
-from utils.typing import Position
 
 
 class Direction(Enum):
@@ -217,15 +217,6 @@ def lay_pieces(puzzle_input: list[str], q: deque) -> list[tuple]:
             q.extend(adj)
     return changes
 
-def possibilities_map(puzzle_input: list[str], exclusions: dict[Position, set]) -> dict[tuple, set[Piece]]:
-    possible = {}
-    for y, line in enumerate(puzzle_input):
-        for x, val in enumerate(line):
-            if val == Piece.EMPTY:
-                possible[(x, y)] = possibilities(puzzle_input, (x,y)) - exclusions[(x, y)]
-    return possible
-
-
 def traverse(pos: tuple[int, int], direction: Direction) -> tuple[int, int]:
     match direction:
         case Direction.LEFT:
@@ -244,38 +235,37 @@ class CycleOutcome(Enum):
     COMPLETE_CYCLE = auto()
     NO_CYCLE = auto()
 
-def has_incomplete_cycle(puzzle_input: list[str]) -> CycleOutcome:
+def has_incomplete_cycle(puzzle_input: list[str], starts: list[tuple[int, int]]) -> CycleOutcome:
     visited = set()
-    for y, line in enumerate(puzzle_input):
-        for x, val in enumerate(line):
-            if (x, y) in visited or not Piece(val).has_direction:
-                continue
+    for x, y in starts:
+        if (x, y) in visited or not Piece(puzzle_input[y][x]).has_direction:
+            continue
 
-            current = (x, y)
-            last_direction = None
-            visited_cycle = {(x, y)}
-            cycle = True
-            while True:
-                val = Piece(puzzle_input[current[1]][current[0]])
-                if val == Piece.EMPTY:
-                    cycle = False
-                    break
-                directions = val.directions
-                if last_direction is None:
-                    direction = directions[0]
-                else:
-                    direction = next(d for d in directions if d != last_direction.opposite)
-                current = traverse(current, direction)
-                if current in visited_cycle:
-                    break
+        current = (x, y)
+        last_direction = None
+        visited_cycle = {(x, y)}
+        cycle = True
+        while True:
+            val = Piece(puzzle_input[current[1]][current[0]])
+            if val == Piece.EMPTY:
+                cycle = False
+                break
+            directions = val.directions
+            if last_direction is None:
+                direction = directions[0]
+            else:
+                direction = next(d for d in directions if d != last_direction.opposite)
+            current = traverse(current, direction)
+            if current in visited_cycle:
+                break
 
-                last_direction = direction
-                visited_cycle.add(current)
-            if cycle:
-                filled_in_squares = sum(0 if c == '#' else 1 for s in puzzle_input for c in s)
-                return CycleOutcome.COMPLETE_CYCLE if len(visited_cycle) == filled_in_squares else CycleOutcome.INCOMPLETE_CYCLE
+            last_direction = direction
+            visited_cycle.add(current)
+        if cycle:
+            filled_in_squares = sum(0 if c == '#' else 1 for s in puzzle_input for c in s)
+            return CycleOutcome.COMPLETE_CYCLE if len(visited_cycle) == filled_in_squares else CycleOutcome.INCOMPLETE_CYCLE
 
-            visited |= visited_cycle
+        visited |= visited_cycle
     return CycleOutcome.NO_CYCLE
 
 
@@ -284,51 +274,60 @@ def print_puzzle(puzzle_input: list[str]) -> None:
         print(line)
 
 
+def try_piece(
+    puzzle_input: list[str], pos: tuple[int, int], piece: Piece
+) -> tuple[list[str], CycleOutcome] | None:
+    """The board after laying piece and everything it forces, or None if that is impossible."""
+    board = puzzle_input.copy()
+    lay_piece(board, pos, piece)
+    try:
+        changes = lay_pieces(board, deque(xycoords(board, pos)))
+    except ValueError:  # Impossible scenario
+        return None
+    cycle_outcome = has_incomplete_cycle(board, [pos, *changes])
+    return None if cycle_outcome == CycleOutcome.INCOMPLETE_CYCLE else (board, cycle_outcome)
+
+
+def solve(puzzle_input: list[str]) -> list[str]:
+    # Each entry is a whole board, so backing out a bad guess is just popping the next one.
+    stack = [puzzle_input]
+    while stack:
+        board = stack.pop()
+        progress = True
+        while progress:
+            progress = False
+            options = []
+            for y, x in product(range(len(board)), range(len(board[0]))):
+                if board[y][x] != Piece.EMPTY:
+                    continue
+                options = [
+                    result
+                    for piece in possibilities(board, (x, y))
+                    if (result := try_piece(board, (x, y), piece))
+                ]
+                for solved, cycle_outcome in options:
+                    if cycle_outcome == CycleOutcome.COMPLETE_CYCLE:
+                        return solved
+                if not options:
+                    break
+                if len(options) == 1:
+                    board = options[0][0]
+                    progress = True
+            if not options:
+                break
+        # Nothing is forced any more, so guess. No options left means this board is a dead end.
+        stack.extend(option for option, _ in options)
+    raise ValueError("No single loop fits this board")
+
+
 @puzzle
 def part2(puzzle_input: list[str]):
-    exclusions: list[Position, set[Piece]] = []
-    pmap = possibilities_map(puzzle_input, exclusions)
-    choices: list[tuple[Position, Piece | str]] = []
-    changes = []
-    while pmap:
-        q = deque([k for k, v in pmap.items() if len(v) == 1])
-        placed_pieces = lay_pieces(puzzle_input, q)
-        if any(len(v) == 0 for v in pmap.values()):
-            raise ValueError('Impossible Scenario')
-        for piece in placed_pieces:
-            del pmap[piece]
-
-        if not pmap:
-            break
-
-        pos = list(pmap.keys())[0]
-        greedy_value = pmap[pos].pop()
-        choices.append((pos, greedy_value))
-        lay_piece(puzzle_input, pos, greedy_value)
-        changes.append(lay_pieces(puzzle_input, deque(xycoords(puzzle_input, pos))))
-        # print_puzzle(puzzle_input)
-        cycle_outcome = has_incomplete_cycle(puzzle_input)
-        if cycle_outcome == CycleOutcome.COMPLETE_CYCLE:
-            # print('Found complete cycle')
-            break
-        elif cycle_outcome == CycleOutcome.INCOMPLETE_CYCLE:
-            # print('Found incomplete cycle. Backing out changes')
-            choices_pos, choice_val = choices.pop()
-            exclusions[choices_pos].add(choice_val)
-            for change in changes.pop():
-                lay_piece(puzzle_input, change, Piece.EMPTY)
-            lay_piece(puzzle_input, choices_pos, Piece.EMPTY)
-
-            # print_puzzle(puzzle_input)
-
-        pmap = possibilities_map(puzzle_input, exclusions=exclusions)
-        if any(len(v) == 0 for v in pmap.values()):
-            print_puzzle(puzzle_input)
-            print('Impossible scenario')
-
-    print_puzzle(puzzle_input)
-
+    solved = solve(puzzle_input)
+    print_puzzle(solved)
+    print(time_to_print(solved))
 
 
 if __name__ == "__main__":
+    example = ["...#..", "......", "F...F.", "L..7..", "......", "...#.."]
+    assert time_to_print(solve(example)) == 662985
     part2()
