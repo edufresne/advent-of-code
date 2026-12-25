@@ -1,8 +1,10 @@
-from collections import deque
+from collections import deque, defaultdict, Counter
 from enum import StrEnum, auto, Enum
 from typing import Self
+from unittest import case
 
 from utils import puzzle, xycoords
+from utils.typing import Position
 
 
 class Direction(Enum):
@@ -35,6 +37,10 @@ class Piece(StrEnum):
     OBSTRUCTION = "#"
     EMPTY = "."
 
+    @property
+    def has_direction(self) -> bool:
+        return self not in (self.EMPTY, self.OBSTRUCTION)
+
     def connects(self, piece: Self, direction: Direction) -> bool:
         d_map = {
             Direction.UP: (self.BOTTOM_TO_TOP, self.TOP_TO_LEFT, self.TOP_TO_RIGHT),
@@ -51,6 +57,23 @@ class Piece(StrEnum):
             Direction.LEFT: (self.LEFT_TO_RIGHT, self.BOTTOM_TO_LEFT, self.TOP_TO_LEFT),
         }
         return self in d_map[direction] and piece in d_map[direction.opposite]
+
+    @property
+    def directions(self) -> tuple[Direction, Direction]:
+        match self:
+            case self.LEFT_TO_RIGHT:
+                return Direction.LEFT, Direction.RIGHT
+            case self.BOTTOM_TO_TOP:
+                return Direction.DOWN, Direction.UP
+            case self.TOP_TO_LEFT:
+                return Direction.UP, Direction.LEFT
+            case self.TOP_TO_RIGHT:
+                return Direction.RIGHT, Direction.UP
+            case self.BOTTOM_TO_RIGHT:
+                return Direction.DOWN, Direction.RIGHT
+            case self.BOTTOM_TO_LEFT:
+                return Direction.LEFT, Direction.DOWN
+        raise ValueError(f'Direction: {self} has no directions.')
 
 
 def possibilities(m: list[str], pos: tuple[int, int]) -> set[Piece]:
@@ -179,14 +202,23 @@ def part1(puzzle_input: list[str]):
     print(time_to_print(puzzle_input))
 
 
-@puzzle
-def part2(puzzle_input: list[str]):
-    q = deque()
-    for y, row in enumerate(puzzle_input):
-        for x, val in enumerate(puzzle_input[y]):
-            if val == Piece.EMPTY:
-                q.append((x, y))
+def place_pieces(m: list[str], possibilities: dict) -> dict:
+    result = {}
+    for k, v in possibilities.items():
+        if len(v) == 1:
+            m[k[1]][k[0]] = v.pop()
+        else:
+            result[k] = v
+    return result
 
+
+def lay_piece(puzzle_input: list[str], pos: tuple[int, int], value: str):
+    l = list(puzzle_input[pos[1]])
+    l[pos[0]] = value
+    puzzle_input[pos[1]] = "".join(l)
+
+def lay_pieces(puzzle_input: list[str], q: deque) -> list[tuple]:
+    changes = []
     while q:
         pos = q.popleft()
         val = puzzle_input[pos[1]][pos[0]]
@@ -195,44 +227,123 @@ def part2(puzzle_input: list[str]):
 
         val = check(puzzle_input, pos)
         if val is not None:
-            l = list(puzzle_input[pos[1]])
-            l[pos[0]] = val
-            puzzle_input[pos[1]] = "".join(l)
+            lay_piece(puzzle_input, pos, val)
+            changes.append(pos)
             adj = xycoords(puzzle_input, pos)
             q.extend(adj)
+    return changes
 
-    broken_traces = 0
+def possibilities_map(puzzle_input: list[str], exclusions: dict[Position, set]) -> dict[tuple, set[Piece]]:
+    possible = {}
+    for y, line in enumerate(puzzle_input):
+        for x, val in enumerate(line):
+            if val == Piece.EMPTY:
+                possible[(x, y)] = possibilities(puzzle_input, (x,y)) - exclusions[(x, y)]
+    return possible
+
+
+def traverse(pos: tuple[int, int], direction: Direction) -> tuple[int, int]:
+    match direction:
+        case Direction.LEFT:
+            return pos[0] - 1, pos[1]
+        case Direction.RIGHT:
+            return pos[0] + 1, pos[1]
+        case Direction.DOWN:
+            return pos[0], pos[1] + 1
+        case Direction.UP:
+            return pos[0], pos[1] - 1
+
+
+
+class CycleOutcome(Enum):
+    INCOMPLETE_CYCLE = auto()
+    COMPLETE_CYCLE = auto()
+    NO_CYCLE = auto()
+
+def has_incomplete_cycle(puzzle_input: list[str]) -> CycleOutcome:
+    visited = set()
+    for y, line in enumerate(puzzle_input):
+        for x, val in enumerate(line):
+            if (x, y) in visited or not Piece(val).has_direction:
+                continue
+
+            current = (x, y)
+            last_direction = None
+            visited_cycle = {(x, y)}
+            cycle = True
+            while True:
+                val = Piece(puzzle_input[current[1]][current[0]])
+                if val == Piece.EMPTY:
+                    cycle = False
+                    break
+                directions = val.directions
+                if last_direction is None:
+                    direction = directions[0]
+                else:
+                    direction = next(d for d in directions if d != last_direction.opposite)
+                current = traverse(current, direction)
+                if current in visited_cycle:
+                    break
+
+                last_direction = direction
+                visited_cycle.add(current)
+            if cycle:
+                filled_in_squares = sum(0 if c == '#' else 1 for s in puzzle_input for c in s)
+                return CycleOutcome.COMPLETE_CYCLE if len(visited_cycle) == filled_in_squares else CycleOutcome.INCOMPLETE_CYCLE
+
+            visited |= visited_cycle
+    return CycleOutcome.NO_CYCLE
+
+
+def print_puzzle(puzzle_input: list[str]) -> None:
     for line in puzzle_input:
         print(line)
-        broken_traces += len([item for item in line if item == Piece.EMPTY])
-    print(time_to_print(puzzle_input))
-    print(f"Broken traces: {broken_traces}/{len(puzzle_input) * len(puzzle_input[0])}")
 
-    i = 0
-    all_visited = set()
+
+@puzzle
+def part2(puzzle_input: list[str]):
+    q = deque()
     for y, row in enumerate(puzzle_input):
-        for x, val in enumerate(row):
-            visited = set()
-            if val == Piece.EMPTY and (x, y) not in visited:
-                possible = {(x, y): possibilities(puzzle_input, (x, y))}
-                q = deque([(x, y)])
-                visited.add((x, y))
-                while q:
-                    pos = q.popleft()
-                    adj = [
-                        item
-                        for item in xycoords(puzzle_input, pos)
-                        if item not in all_visited and item not in visited
-                        and puzzle_input[item[1]][item[0]] == Piece.EMPTY
-                    ]
-                    q.extend(adj)
-                    visited.add(pos)
-                    possible[pos] = possibilities(puzzle_input, pos)
+        for x, val in enumerate(puzzle_input[y]):
+            if val == Piece.EMPTY:
+                q.append((x, y))
 
-                if len(visited) > 1:
-                    print(f'Region: {i}, {len(visited)}')
-                    all_visited |= visited
-                    i += 1
+    lay_pieces(puzzle_input, q)
+    choices: list[tuple[Position, Piece | str]] = []
+    changes = []
+    exclusions = defaultdict(set)
+    pmap = possibilities_map(puzzle_input, exclusions=exclusions)
+
+    while pmap:
+        min_length = min(len(v) for v in pmap.values() if len(v) > 0)
+        pos = next((k for k, v in pmap.items() if len(v) == min_length))
+        greedy_value = pmap[pos].pop()
+        # print(f'Made choice: {pos} -> {greedy_value}')
+        choices.append((pos, greedy_value))
+        lay_piece(puzzle_input, pos, greedy_value)
+        changes.append(lay_pieces(puzzle_input, deque(xycoords(puzzle_input, pos))))
+        # print_puzzle(puzzle_input)
+        cycle_outcome = has_incomplete_cycle(puzzle_input)
+        if cycle_outcome == CycleOutcome.COMPLETE_CYCLE:
+            # print('Found complete cycle')
+            break
+        elif cycle_outcome == CycleOutcome.INCOMPLETE_CYCLE:
+            # print('Found incomplete cycle. Backing out changes')
+            choices_pos, choice_val = choices.pop()
+            exclusions[choices_pos].add(choice_val)
+            for change in changes.pop():
+                lay_piece(puzzle_input, change, Piece.EMPTY)
+            lay_piece(puzzle_input, choices_pos, Piece.EMPTY)
+
+            # print_puzzle(puzzle_input)
+
+        pmap = possibilities_map(puzzle_input, exclusions=exclusions)
+        if any(len(v) == 0 for v in pmap.values()):
+            print_puzzle(puzzle_input)
+            print('Impossible scenario')
+
+    print_puzzle(puzzle_input)
+
 
 
 if __name__ == "__main__":

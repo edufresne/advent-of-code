@@ -86,8 +86,8 @@ def part2(puzzle_input: list[str]):
                     potential = reverse_range(r, cmd)
                     if (potential.stop - 1) < condition_val:
                         new_possibilities.append(potential)
-                    elif r.start < condition_val:
-                        new_possibilities.append(range(r.start, condition_val + 1))
+                    elif potential.start < condition_val:
+                        new_possibilities.append(range(potential.start, condition_val))
                 else:
                     if (r.stop - 1) <= condition_val:
                         new_possibilities.append(r)
@@ -98,7 +98,7 @@ def part2(puzzle_input: list[str]):
                     if potential.start > condition_val:
                         new_possibilities.append(potential)
                     elif (potential.stop - 1) > condition_val:
-                        new_possibilities.append(range(condition_val, potential.stop))
+                        new_possibilities.append(range(condition_val + 1, potential.stop))
 
             possibilities = merge_ranges(new_possibilities)
 
